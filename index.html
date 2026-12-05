@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4338ca">
+    <meta name="description" content="CSE-AIML attendance tracker for recording daily classes and monitoring attendance.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <title>CSE-AIML II/II Attendance Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar for clean mobile & desktop feel */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .tap-highlight-transparent {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col tap-highlight-transparent">
+
+    <!-- Top Header -->
+    <header class="bg-gradient-to-r from-indigo-700 via-indigo-600 to-blue-600 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/15 backdrop-blur-sm p-2 rounded-xl border border-white/20">
+                    <i data-lucide="graduation-cap" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight leading-tight">CSE-AIML II/II</h1>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full">2026–27</span>
+                    </div>
+                    <p class="text-xs text-indigo-100">ALIET • 7 Periods/Day Tracker</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition text-white flex items-center gap-1.5 text-xs font-medium" title="Data & Options">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Options</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-5 space-y-5 pb-24">
+
+        <!-- Overall 75% Summary Card -->
+        <section id="summary-card" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 transition-all">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Overall Attendance</span>
+                        <span id="overall-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">No Data Yet</span>
+                    </div>
+                    <div class="flex items-baseline gap-3">
+                        <span id="overall-percent" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">0.0%</span>
+                        <span id="overall-fraction" class="text-sm font-medium text-slate-500">0 / 0 periods</span>
+                    </div>
+                </div>
+
+                <!-- Target Filter Toggle -->
+                <div class="flex items-center bg-slate-100 p-1 rounded-xl self-start sm:self-center">
+                    <button id="filter-all-btn" onclick="setSubjectFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-indigo-700 shadow-sm">
+                        All Subjects
+                    </button>
+                    <button id="filter-core-btn" onclick="setSubjectFilter('core')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+                        Core Subjects
+                    </button>
+                </div>
+            </div>
+
+            <!-- Progress Bar with 75% Marker -->
+            <div class="mt-4">
+                <div class="relative h-3.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div id="overall-progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    <!-- 75% Target Line -->
+                    <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-slate-900/60 z-10" title="75% Minimum Requirement"></div>
+                </div>
+                <div class="flex justify-between items-center mt-1.5 text-[11px] font-medium text-slate-400">
+                    <span>0%</span>
+                    <span class="text-slate-600 font-semibold pl-16">▲ 75% Target</span>
+                    <span>100%</span>
+                </div>
+            </div>
+
+            <!-- Smart 75% Bunk / Recovery Calculator Banner -->
+            <div id="bunk-calculator-banner" class="mt-4 p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-start gap-2.5">
+                <i data-lucide="calculator" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+                <p id="bunk-calculator-text" class="text-xs sm:text-sm text-indigo-950 font-medium leading-relaxed">
+                    Start marking today's 7 periods below to calculate how many classes you can safely skip or need to attend.
+                </p>
+            </div>
+        </section>
+
+        <!-- Attendance totals and live percentage impact -->
+        <section id="attendance-impact-card" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-4">
+            <div>
+                <h2 class="text-base font-extrabold text-slate-900">Attendance Statistics</h2>
+                <p class="text-xs text-slate-500 mt-1">Live totals from all saved attendance records. No-Class periods are excluded.</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div class="rounded-xl bg-indigo-50 p-3">
+                    <p class="text-[10px] sm:text-xs font-semibold text-indigo-700">Conducted</p>
+                    <p id="stat-conducted" class="text-xl sm:text-2xl font-extrabold text-indigo-950">0</p>
+                    <p class="text-[10px] text-indigo-700">Classes</p>
+                </div>
+                <div class="rounded-xl bg-emerald-50 p-3">
+                    <p class="text-[10px] sm:text-xs font-semibold text-emerald-700">Present</p>
+                    <p id="stat-present" class="text-xl sm:text-2xl font-extrabold text-emerald-950">0</p>
+                    <p class="text-[10px] text-emerald-700">Attended</p>
+                </div>
+                <div class="rounded-xl bg-rose-50 p-3">
+                    <p class="text-[10px] sm:text-xs font-semibold text-rose-700">Absent</p>
+                    <p id="stat-absent" class="text-xl sm:text-2xl font-extrabold text-rose-950">0</p>
+                    <p class="text-[10px] text-rose-700">Missed</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <nav class="grid grid-cols-3 gap-2 bg-slate-200/70 p-1 rounded-2xl">
+            <button onclick="switchTab('daily')" id="tab-daily" class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm">
+                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                <span>Daily 7 Periods</span>
+            </button>
+            <button onclick="switchTab('subjects')" id="tab-subjects" class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <span>Subjects</span>
+            </button>
+            <button onclick="switchTab('history')" id="tab-history" class="tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900">
+                <i data-lucide="history" class="w-4 h-4"></i>
+                <span>History</span>
+            </button>
+        </nav>
+
+        <!-- TAB 1: DAILY 7-PERIOD TRACKER -->
+        <section id="view-daily" class="space-y-4">
+            <!-- Date Selector Bar -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center justify-between sm:justify-start gap-2">
+                    <button onclick="changeDate(-1)" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 transition text-slate-600" title="Previous Day">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    
+                    <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                        <i data-lucide="calendar" class="w-4 h-4 text-indigo-600"></i>
+                        <input type="date" id="attendance-date" onchange="onDateInputChange()" class="bg-transparent text-sm font-bold text-slate-800 focus:outline-none cursor-pointer">
+                    </div>
+
+                    <button onclick="changeDate(1)" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 active:scale-95 transition text-slate-600" title="Next Day">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+
+                    <button onclick="goToToday()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+                        Today
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-100">
+                    <span id="day-name-badge" class="text-xs font-extrabold uppercase tracking-wider px-3 py-1.5 rounded-xl bg-indigo-600 text-white">
+                        MONDAY
+                    </span>
+                    <span id="daily-summary-pill" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-xl">
+                        0/7 Marked
+                    </span>
+                </div>
+            </div>
+
+            <!-- Bulk Actions Bar -->
+            <div id="bulk-actions-bar" class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3">
+                <span class="text-xs font-semibold text-slate-500 pl-1">Quick Mark All 7 Periods:</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="markAllDay('present')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                        All 7 Present
+                    </button>
+                    <button onclick="markAllDay('absent')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+                        All 7 Absent
+                    </button>
+                    <button onclick="markAllDay('cancelled')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+                        Holiday / No Class
+                    </button>
+                    <button onclick="clearDay()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition" title="Clear markings for this day">
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <!-- Periods Container (7 Cards + Lunch Break) -->
+            <div id="periods-list" class="space-y-2.5">
+                <!-- Dynamically rendered -->
+            </div>
+
+            <!-- One explicit save action for the selected day's attendance -->
+            <div id="attendance-save-panel" class="sticky bottom-3 z-20 bg-white/95 backdrop-blur rounded-2xl border border-slate-200 shadow-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p id="attendance-save-status" class="text-xs font-bold text-slate-600">No unsaved changes</p>
+                    <p class="text-[11px] text-slate-500">Your markings are saved only when you press Save Attendance.</p>
+                </div>
+                <button id="save-attendance-btn" onclick="saveAttendanceForDay()" disabled
+                    class="w-full sm:w-auto px-5 py-3 rounded-xl bg-indigo-600 text-white text-sm font-extrabold shadow-sm hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed transition">
+                    Save Attendance
+                </button>
+            </div>
+        </section>
+
+        <!-- TAB 2: SUBJECT-WISE BREAKDOWN -->
+        <section id="view-subjects" class="hidden space-y-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Subject-Wise Attendance</h2>
+                    <p class="text-xs text-slate-500">Every lab period counts individually (e.g., 1 ML Lab day = 3 periods).</p>
+                </div>
+                <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-xl self-start sm:self-center">
+                    Target: 75.0%
+                </span>
+            </div>
+
+            <div id="subjects-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Dynamically rendered -->
+            </div>
+        </section>
+
+        <!-- TAB 3: HISTORY LOG -->
+        <section id="view-history" class="hidden space-y-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Attendance Log History</h2>
+                    <p class="text-xs text-slate-500">Tap any date to review or edit its 7 periods.</p>
+                </div>
+                <span id="history-count-badge" class="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl">
+                    0 Days Logged
+                </span>
+            </div>
+
+            <div id="history-list" class="space-y-2.5">
+                <!-- Dynamically rendered -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
+        <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">Saved</span>
+    </div>
+
+    <!-- Options / Data Modal -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <i data-lucide="database" class="w-4 h-4 text-indigo-600"></i>
+                    Data & Backup Options
+                </h3>
+                <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-2.5 text-sm">
+                <button onclick="loadSampleWeek()" class="w-full p-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-900 font-semibold flex items-center justify-between transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+                        Load Sample Week (Demo Data)
+                    </span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-indigo-400"></i>
+                </button>
+
+                <button onclick="exportCSV()" class="w-full p-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold flex items-center justify-between transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="download" class="w-4 h-4 text-slate-600"></i>
+                        Export Attendance as CSV
+                    </span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                </button>
+
+                <div class="pt-2 border-t border-slate-100">
+                    <div id="reset-confirm-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2.5">
+                        <p class="text-xs font-semibold text-rose-800">Are you sure? This will permanently erase all saved attendance records.</p>
+                        <div class="flex items-center gap-2">
+                            <button onclick="confirmResetAll()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700">Yes, Reset Everything</button>
+                            <button onclick="cancelReset()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold">Cancel</button>
+                        </div>
+                    </div>
+
+                    <button id="reset-trigger-btn" onclick="promptResetAll()" class="w-full p-3 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 font-semibold flex items-center justify-between transition">
+                        <span class="flex items-center gap-2.5">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            Reset All Attendance Data
+                        </span>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-rose-300"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * EXACT CSE-AIML II/II (2026-27) ALIET TIMETABLE
+         * Every day (Monday to Saturday) has strictly 7 periods.
+         * Multi-hour labs & blocks are explicitly split into individual periods (P1..P7).
+         */
+        const PERIOD_TIMES = [
+            { num: 1, time: "09:00 AM – 10:00 AM" },
+            { num: 2, time: "10:00 AM – 10:55 AM" },
+            { num: 3, time: "10:55 AM – 11:50 AM" },
+            { num: 4, time: "12:45 PM – 01:40 PM" },
+            { num: 5, time: "01:40 PM – 02:30 PM" },
+            { num: 6, time: "02:30 PM – 03:20 PM" },
+            { num: 7, time: "03:20 PM – 04:10 PM" }
+        ];
+
+        const SUBJECTS = {
+            "OT":       { code: "OT",       name: "Optimization Techniques",                  faculty: "Ms. M. Vijaya Lakshmi",     type: "Theory", isCore: true },
+            "PS":       { code: "P&S",      name: "Probability and Statistics",               faculty: "Ms. K. Leela Prasanna",     type: "Theory", isCore: true },
+            "ML":       { code: "ML",       name: "Machine Learning",                         faculty: "Mr. K. Dhana Raju",         type: "Theory", isCore: true },
+            "DBMS":     { code: "DBMS",     name: "Database Management Systems",              faculty: "Mr. A. Naga Srinivasa Rao", type: "Theory", isCore: true },
+            "DLCO":     { code: "DLCO",     name: "Digital Logic & Computer Organization",    faculty: "Mr. M. Ramakrishna",        type: "Theory", isCore: true },
+            "ML_LAB":   { code: "ML LAB",   name: "Machine Learning Lab",                     faculty: "Mr. K. Dhana Raju",         type: "Lab",    isCore: true },
+            "DBMS_LAB": { code: "DBMS LAB", name: "Database Management Systems Lab",          faculty: "Mr. A. Naga Srinivasa Rao", type: "Lab",    isCore: true },
+            "FSD_LAB":  { code: "FSD-1 LAB",name: "Full Stack Development-1 Lab",             faculty: "Mrs. V. Munni",             type: "Lab",    isCore: true },
+            "DTI_LAB":  { code: "DT&I LAB", name: "Design Thinking and Innovation",           faculty: "Mr. B. Raja Sekhar Reddy",  type: "Lab",    isCore: true },
+            "LIB":      { code: "LIB",      name: "Library",                                  faculty: "Mrs. B. Jessie Kiranmie",   type: "Other",  isCore: false },
+            "APT1":     { code: "APT-1",    name: "Aptitude-1",                               faculty: "Mr. K. Srinivasa Rao",      type: "Other",  isCore: false },
+            "APT2":     { code: "APT-2",    name: "Aptitude-2",                               faculty: "Ms. K. Rajya Lakshmi",      type: "Other",  isCore: false },
+            "ENG":      { code: "ENG",      name: "English",                                  faculty: "Mr. Deva Santhanam Pillai", type: "Other",  isCore: false },
+            "CODING":   { code: "CODING",   name: "Coding",                                   faculty: "Mrs. B. Swathi",            type: "Other",  isCore: false }
+        };
+
+        // Day index: 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
+        const TIMETABLE = {
+            1: ["DBMS_LAB", "DBMS_LAB", "DBMS_LAB", "OT",   "PS",   "DTI_LAB", "DTI_LAB"], // Monday
+            2: ["PS",       "DLCO",     "OT",       "DBMS", "ML_LAB","ML_LAB", "ML_LAB"],  // Tuesday
+            3: ["ML",       "DLCO",     "PS",       "CODING","CODING","ML",    "OT"],      // Wednesday
+            4: ["ML",       "PS",       "DLCO",     "APT2", "APT1", "ENG",     "DBMS"],    // Thursday
+            5: ["OT",       "DBMS",     "LIB",      "DLCO", "FSD_LAB","FSD_LAB","FSD_LAB"],// Friday
+            6: ["DBMS",     "ML",       "OT",       "DBMS", "DLCO", "ML",      "PS"]       // Saturday
+        };
+
+        const DAY_NAMES = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+        const STORAGE_KEY = "aliet_aiml_2_2_attendance_v1";
+
+        // App State
+        let attendanceRecords = {}; // { "YYYY-MM-DD": ["present" | "absent" | "cancelled" | null, ...7 items] }
+        let selectedDateStr = getTodayLocalISO();
+        let currentTab = "daily";
+        let subjectFilter = "all"; // subject breakdown filter only
+        let savedDaySnapshot = null;
+        let storageLoadWarning = "";
+
+        // Helper: Format local Date to YYYY-MM-DD
+        function getTodayLocalISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const local = new Date(now.getTime() - (offset * 60 * 1000));
+            return local.toISOString().split("T")[0];
+        }
+
+        function parseLocalDate(dateStr) {
+            const [y, m, d] = dateStr.split("-").map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function formatDisplayDate(dateStr) {
+            const d = parseLocalDate(dateStr);
+            return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+        }
+
+        // Load & Save Persistence
+        function isValidDateKey(value) {
+            if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+            const d = parseLocalDate(value);
+            return Number.isFinite(d.getTime()) &&
+                d.getFullYear() === Number(value.slice(0, 4)) &&
+                d.getMonth() + 1 === Number(value.slice(5, 7)) &&
+                d.getDate() === Number(value.slice(8, 10));
+        }
+
+        function validateRecords(rawRecords) {
+            if (!rawRecords || typeof rawRecords !== "object" || Array.isArray(rawRecords)) {
+                throw new Error("Attendance data must be an object.");
+            }
+            const clean = {};
+            let skipped = 0;
+            for (const [dateStr, statuses] of Object.entries(rawRecords)) {
+                if (!isValidDateKey(dateStr) || !Array.isArray(statuses) || statuses.length !== 7 ||
+                    !statuses.every(v => v === null || ["present", "absent", "cancelled"].includes(v))) {
+                    skipped++;
+                    continue;
+                }
+                // Sunday has no scheduled classes in this tracker.
+                if (parseLocalDate(dateStr).getDay() === 0) {
+                    skipped++;
+                    continue;
+                }
+                if (statuses.some(v => v !== null)) clean[dateStr] = [...statuses];
+            }
+            return { records: clean, skipped };
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) {
+                    attendanceRecords = {};
+                } else {
+                    const parsed = JSON.parse(raw);
+                    const checked = validateRecords(parsed);
+                    attendanceRecords = checked.records;
+                    if (checked.skipped) {
+                        storageLoadWarning = `${checked.skipped} invalid saved record(s) were ignored. Export/restore a valid backup if you think data is missing.`;
+                    }
+                }
+            } catch (e) {
+                console.error("Failed to load attendance data", e);
+                attendanceRecords = {};
+                storageLoadWarning = "Saved data could not be read. Your previous data may still exist in browser storage; do not reset the app.";
+            }
+            savedDaySnapshot = getSelectedDaySnapshot();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(attendanceRecords));
+                return true;
+            } catch (e) {
+                console.error("Failed to save attendance data", e);
+                showToast("Save failed — storage may be full or unavailable");
+                return false;
+            }
+        }
+
+        function getSelectedDaySnapshot() {
+            return JSON.stringify(attendanceRecords[selectedDateStr] || null);
+        }
+
+        function hasUnsavedChanges() {
+            return savedDaySnapshot !== null && getSelectedDaySnapshot() !== savedDaySnapshot;
+        }
+
+        function updateAttendanceSaveUI() {
+            const panel = document.getElementById("attendance-save-panel");
+            const button = document.getElementById("save-attendance-btn");
+            const status = document.getElementById("attendance-save-status");
+            if (!panel || !button || !status) return;
+            const isSunday = parseLocalDate(selectedDateStr).getDay() === 0;
+            panel.classList.toggle("hidden", isSunday);
+            const dirty = hasUnsavedChanges();
+            const hasSavedRecord = Object.prototype.hasOwnProperty.call(attendanceRecords, selectedDateStr);
+            button.disabled = !dirty;
+            if (dirty) {
+                status.textContent = "Unsaved changes — save before leaving this date";
+                status.className = "text-xs font-extrabold text-amber-700";
+            } else if (hasSavedRecord) {
+                const dateLabel = parseLocalDate(selectedDateStr).toLocaleDateString("en-IN", {
+                    weekday: "short", day: "2-digit", month: "short", year: "numeric"
+                });
+                status.textContent = `Saved for ${dateLabel}`;
+                status.className = "text-xs font-extrabold text-emerald-700";
+            } else {
+                status.textContent = "No attendance saved for this date";
+                status.className = "text-xs font-bold text-slate-600";
+            }
+        }
+
+        function saveAttendanceForDay() {
+            if (!hasUnsavedChanges()) {
+                showToast("No new attendance to save");
+                return;
+            }
+            if (!saveState()) return;
+            savedDaySnapshot = getSelectedDaySnapshot();
+            updateAttendanceSaveUI();
+            renderAll();
+            showToast("Attendance saved on this device");
+        }
+
+        // Save, discard, or stay before leaving a date with pending edits.
+        function confirmLeaveWithUnsavedChanges() {
+            if (!hasUnsavedChanges()) return true;
+            const save = window.confirm("You have unsaved attendance changes. Press OK to save them, or Cancel to choose whether to discard.");
+            if (save) {
+                if (!saveState()) return false;
+                savedDaySnapshot = getSelectedDaySnapshot();
+                return true;
+            }
+            const discard = window.confirm("Discard the unsaved changes for this date?");
+            if (!discard) return false;
+            const saved = savedDaySnapshot ? JSON.parse(savedDaySnapshot) : null;
+            if (saved) attendanceRecords[selectedDateStr] = saved;
+            else delete attendanceRecords[selectedDateStr];
+            return true;
+        }
+
+        // Show subtle toast
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById("toast");
+            const toastMsg = document.getElementById("toast-msg");
+            toastMsg.textContent = msg;
+            toast.classList.remove("opacity-0", "translate-y-2");
+            toast.classList.add("opacity-100", "translate-y-0");
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-y-2");
+                toast.classList.remove("opacity-100", "translate-y-0");
+            }, 1800);
+        }
+
+        // Date Navigation
+        function onDateInputChange() {
+            const val = document.getElementById("attendance-date").value;
+            if (!val || !isValidDateKey(val)) {
+                document.getElementById("attendance-date").value = selectedDateStr;
+                showToast("Choose a valid date");
+                return;
+            }
+            if (val === selectedDateStr) return;
+            if (!confirmLeaveWithUnsavedChanges()) {
+                document.getElementById("attendance-date").value = selectedDateStr;
+                return;
+            }
+            selectedDateStr = val;
+            savedDaySnapshot = getSelectedDaySnapshot();
+            renderAll();
+        }
+
+        function changeDate(deltaDays) {
+            if (!confirmLeaveWithUnsavedChanges()) return;
+            const d = parseLocalDate(selectedDateStr);
+            d.setDate(d.getDate() + deltaDays);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, "0");
+            const day = String(d.getDate()).padStart(2, "0");
+            selectedDateStr = `${y}-${m}-${day}`;
+            savedDaySnapshot = getSelectedDaySnapshot();
+            document.getElementById("attendance-date").value = selectedDateStr;
+            renderAll();
+        }
+
+        function goToToday() {
+            if (!confirmLeaveWithUnsavedChanges()) return;
+            selectedDateStr = getTodayLocalISO();
+            savedDaySnapshot = getSelectedDaySnapshot();
+            document.getElementById("attendance-date").value = selectedDateStr;
+            renderAll();
+        }
+
+        // Marking Attendance Actions
+        function setPeriodStatus(periodIndex, status) {
+            const dateObj = parseLocalDate(selectedDateStr);
+            const dayOfWeek = dateObj.getDay();
+            if (dayOfWeek === 0 || !Number.isInteger(periodIndex) || periodIndex < 0 || periodIndex > 6 ||
+                !["present", "absent", "cancelled"].includes(status)) return;
+
+            if (!attendanceRecords[selectedDateStr]) {
+                attendanceRecords[selectedDateStr] = [null, null, null, null, null, null, null];
+            }
+
+            // Toggle off if clicking same status again
+            if (attendanceRecords[selectedDateStr][periodIndex] === status) {
+                attendanceRecords[selectedDateStr][periodIndex] = null;
+            } else {
+                attendanceRecords[selectedDateStr][periodIndex] = status;
+            }
+
+            // Clean up empty day entries
+            if (attendanceRecords[selectedDateStr].every(s => s === null)) {
+                delete attendanceRecords[selectedDateStr];
+            }
+
+            renderAll();
+        }
+
+        function markAllDay(status) {
+            const dateObj = parseLocalDate(selectedDateStr);
+            if (dateObj.getDay() === 0 || !["present", "absent", "cancelled"].includes(status)) return;
+
+            attendanceRecords[selectedDateStr] = [status, status, status, status, status, status, status];
+            renderAll();
+            const label = status === "present" ? "All 7 marked Present" : status === "absent" ? "All 7 marked Absent" : "Marked as Holiday / No Class";
+            showToast(label + " — press Save Attendance to keep it");
+        }
+
+        function clearDay() {
+            if (attendanceRecords[selectedDateStr]) {
+                delete attendanceRecords[selectedDateStr];
+                renderAll();
+                showToast("Cleared markings for this date");
+            }
+        }
+
+        // Calculate Overall & Subject Stats
+        function computeStats() {
+            let totalAttended = 0;
+            let totalConducted = 0;
+            let totalAbsent = 0;
+
+            const subjectStats = {};
+            Object.keys(SUBJECTS).forEach(key => {
+                subjectStats[key] = {
+                    ...SUBJECTS[key],
+                    id: key,
+                    attended: 0,
+                    conducted: 0,
+                    cancelled: 0
+                };
+            });
+
+            Object.entries(attendanceRecords).forEach(([dateStr, statuses]) => {
+                const dayOfWeek = parseLocalDate(dateStr).getDay();
+                const schedule = TIMETABLE[dayOfWeek];
+                if (!schedule) return;
+
+                statuses.forEach((status, idx) => {
+                    const subjKey = schedule[idx];
+                    const subj = SUBJECTS[subjKey];
+                    if (!subj) return;
+
+                    if (status === "cancelled") {
+                        subjectStats[subjKey].cancelled += 1;
+                        return;
+                    }
+
+                    if (status === "present" || status === "absent") {
+                        subjectStats[subjKey].conducted += 1;
+                        if (status === "present") {
+                            subjectStats[subjKey].attended += 1;
+                        } else {
+                            totalAbsent += 1;
+                        }
+
+                        // The 75% requirement is based on all scheduled periods.
+                        totalConducted += 1;
+                        if (status === "present") totalAttended += 1;
+                    }
+                });
+            });
+
+            return { totalAttended, totalConducted, totalAbsent, subjectStats };
+        }
+
+        // Render total attendance counts only.
+        function renderAttendanceImpact(stats) {
+            const { totalAttended, totalConducted, totalAbsent } = stats;
+            document.getElementById("stat-conducted").textContent = totalConducted;
+            document.getElementById("stat-present").textContent = totalAttended;
+            document.getElementById("stat-absent").textContent = totalAbsent;
+        }
+
+        // 75% Calculator Helper
+        function get75Advice(attended, conducted) {
+            if (conducted === 0) {
+                return {
+                    status: "neutral",
+                    text: "No classes conducted yet. Mark your periods to track your 75% standing."
+                };
+            }
+            const pct = (attended / conducted) * 100;
+            if (pct >= 75) {
+                // Safe to bunk X periods: floor((attended / 0.75) - conducted)
+                const safeSkip = Math.floor((attended / 0.75) - conducted);
+                if (safeSkip > 0) {
+                    return {
+                        status: "safe",
+                        text: `You're on track! You can safely skip ${safeSkip} period${safeSkip === 1 ? "" : "s"} and still stay at or above 75%.`
+                    };
+                } else {
+                    return {
+                        status: "borderline",
+                        text: "Right on the 75% edge! Don't miss the next class or you'll drop below 75%."
+                    };
+                }
+            } else {
+                // Need X consecutive periods: ceil((0.75 * conducted - attended) / 0.25)
+                const needAttend = Math.ceil((0.75 * conducted - attended) / 0.25);
+                return {
+                    status: "danger",
+                    text: `Attendance shortage! You must attend the next ${needAttend} period${needAttend === 1 ? "" : "s"} in a row to reach 75%.`
+                };
+            }
+        }
+
+        // Render Summary Card
+        function renderSummary(stats) {
+            const { totalAttended, totalConducted } = stats;
+            const pct = totalConducted > 0 ? (totalAttended / totalConducted) * 100 : 0;
+            const pctFormatted = pct.toFixed(1) + "%";
+
+            document.getElementById("overall-percent").textContent = pctFormatted;
+            document.getElementById("overall-fraction").textContent = `${totalAttended} / ${totalConducted} periods`;
+
+            const bar = document.getElementById("overall-progress-bar");
+            const badge = document.getElementById("overall-badge");
+            const banner = document.getElementById("bunk-calculator-banner");
+            const bannerText = document.getElementById("bunk-calculator-text");
+
+            bar.style.width = `${Math.min(100, pct)}%`;
+
+            const advice = get75Advice(totalAttended, totalConducted);
+            bannerText.textContent = advice.text;
+
+            if (totalConducted === 0) {
+                bar.className = "h-full bg-indigo-600 rounded-full transition-all duration-500";
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600";
+                badge.textContent = "No Data Yet";
+                banner.className = "mt-4 p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-start gap-2.5 text-indigo-950";
+            } else if (pct >= 75) {
+                bar.className = "h-full bg-emerald-500 rounded-full transition-all duration-500";
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+                badge.textContent = "Safe (≥ 75%)";
+                banner.className = "mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-start gap-2.5 text-emerald-950";
+            } else if (pct >= 65) {
+                bar.className = "h-full bg-amber-500 rounded-full transition-all duration-500";
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800";
+                badge.textContent = "Warning (< 75%)";
+                banner.className = "mt-4 p-3 rounded-xl bg-amber-50 border border-amber-200/80 flex items-start gap-2.5 text-amber-950";
+            } else {
+                bar.className = "h-full bg-rose-500 rounded-full transition-all duration-500";
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800";
+                badge.textContent = "Shortage (< 65%)";
+                banner.className = "mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200/80 flex items-start gap-2.5 text-rose-950";
+            }
+        }
+
+        // Render Daily 7 Periods
+        function renderDailyView() {
+            const dateObj = parseLocalDate(selectedDateStr);
+            const dayOfWeek = dateObj.getDay();
+            const dayName = DAY_NAMES[dayOfWeek];
+
+            document.getElementById("day-name-badge").textContent = dayName;
+            const container = document.getElementById("periods-list");
+            const bulkBar = document.getElementById("bulk-actions-bar");
+            const summaryPill = document.getElementById("daily-summary-pill");
+
+            if (dayOfWeek === 0) {
+                bulkBar.classList.add("hidden");
+                summaryPill.textContent = "Weekend";
+                updateAttendanceSaveUI();
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-3 shadow-sm">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                            <i data-lucide="coffee" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900">It's Sunday — No Classes!</h3>
+                        <p class="text-sm text-slate-500 max-w-md mx-auto">
+                            Your CSE-AIML II/II timetable runs Monday through Saturday (7 periods/day).
+                        </p>
+                        <button onclick="changeDate(1)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                            Jump to Monday
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            bulkBar.classList.remove("hidden");
+            const schedule = TIMETABLE[dayOfWeek];
+            const dayStatuses = attendanceRecords[selectedDateStr] || [null, null, null, null, null, null, null];
+
+            const markedCount = dayStatuses.filter(s => s !== null).length;
+            const presentCount = dayStatuses.filter(s => s === "present").length;
+            summaryPill.textContent = `${markedCount}/7 Marked (${presentCount} P)`;
+
+            let html = "";
+
+            schedule.forEach((subjKey, idx) => {
+                const period = PERIOD_TIMES[idx];
+                const subj = SUBJECTS[subjKey];
+                const status = dayStatuses[idx];
+
+                // Detect if part of a multi-period Lab/Coding block on that day
+                const samePrev = idx > 0 && schedule[idx - 1] === subjKey;
+                const sameNext = idx < 6 && schedule[idx + 1] === subjKey;
+                let blockLabel = "";
+                if (samePrev || sameNext) {
+                    // Find block span
+                    let start = idx;
+                    while (start > 0 && schedule[start - 1] === subjKey) start--;
+                    let end = idx;
+                    while (end < 6 && schedule[end + 1] === subjKey) end++;
+                    const sessionPart = idx - start + 1;
+                    const totalParts = end - start + 1;
+                    blockLabel = `Hour ${sessionPart} of ${totalParts}`;
+                }
+
+                // Card border & background tint based on status
+                let cardStyle = "bg-white border-slate-200/80";
+                if (status === "present") cardStyle = "bg-emerald-50/40 border-emerald-300";
+                else if (status === "absent") cardStyle = "bg-rose-50/40 border-rose-300";
+                else if (status === "cancelled") cardStyle = "bg-amber-50/40 border-amber-300";
+
+                const typeBadgeColor = subj.type === "Lab"
+                    ? "bg-purple-100 text-purple-700"
+                    : subj.type === "Theory"
+                    ? "bg-blue-100 text-blue-700"
+                    : "bg-slate-100 text-slate-600";
+
+                html += `
+                    <div class="rounded-2xl border ${cardStyle} p-3.5 sm:p-4 shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <!-- Period Number Pill -->
+                            <div class="w-11 h-11 rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center shrink-0">
+                                <span class="text-[10px] font-medium text-slate-300 leading-none">PERIOD</span>
+                                <span class="text-base font-extrabold leading-tight">${period.num}</span>
+                            </div>
+
+                            <div class="space-y-0.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-sm sm:text-base font-extrabold text-slate-900">${subj.code}</span>
+                                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${typeBadgeColor}">${subj.type}</span>
+                                    ${blockLabel ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">${blockLabel}</span>` : ""}
+                                </div>
+                                <p class="text-xs sm:text-sm font-medium text-slate-700">${subj.name}</p>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 pt-0.5">
+                                    <span class="flex items-center gap-1">
+                                        <i data-lucide="clock" class="w-3 h-3 text-slate-400"></i>
+                                        ${period.time}
+                                    </span>
+                                    <span class="flex items-center gap-1">
+                                        <i data-lucide="user" class="w-3 h-3 text-slate-400"></i>
+                                        ${subj.faculty}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3-Way Attendance Toggle Buttons -->
+                        <div class="grid grid-cols-3 sm:flex items-center gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+                            <button onclick="setPeriodStatus(${idx}, 'present')"
+                                class="py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 ${
+                                    status === 'present'
+                                    ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-600/20'
+                                    : 'bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700'
+                                }">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                <span>Present</span>
+                            </button>
+
+                            <button onclick="setPeriodStatus(${idx}, 'absent')"
+                                class="py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 ${
+                                    status === 'absent'
+                                    ? 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-600/20'
+                                    : 'bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700'
+                                }">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                <span>Absent</span>
+                            </button>
+
+                            <button onclick="setPeriodStatus(${idx}, 'cancelled')"
+                                class="py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition active:scale-95 ${
+                                    status === 'cancelled'
+                                    ? 'bg-amber-500 text-white shadow-sm ring-2 ring-amber-500/20'
+                                    : 'bg-slate-100 hover:bg-amber-50 text-slate-500 hover:text-amber-700'
+                                }" title="No Class / Cancelled">
+                                <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+                                <span>No Class</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                // Insert Lunch Break Divider after Period 3 (index 2)
+                if (idx === 2) {
+                    html += `
+                        <div class="flex items-center gap-3 py-1 px-2">
+                            <div class="h-px bg-slate-200 flex-1"></div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 bg-slate-100 px-3 py-1 rounded-full">
+                                <i data-lucide="utensils" class="w-3 h-3 text-slate-400"></i>
+                                Lunch Break • 11:50 AM – 12:45 PM
+                            </span>
+                            <div class="h-px bg-slate-200 flex-1"></div>
+                        </div>
+                    `;
+                }
+            });
+
+            container.innerHTML = html;
+            updateAttendanceSaveUI();
+            lucide.createIcons();
+        }
+
+        // Render Subject-Wise Breakdown
+        function renderSubjectsView(stats) {
+            const grid = document.getElementById("subjects-grid");
+            const entries = Object.values(stats.subjectStats).filter(s => subjectFilter === "all" || s.isCore);
+
+            grid.innerHTML = entries.map(subj => {
+                const pct = subj.conducted > 0 ? (subj.attended / subj.conducted) * 100 : 0;
+                const pctStr = subj.conducted > 0 ? pct.toFixed(1) + "%" : "—";
+                const advice = get75Advice(subj.attended, subj.conducted);
+
+                let barColor = "bg-slate-300";
+                let badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">No Classes</span>`;
+
+                if (subj.conducted > 0) {
+                    if (pct >= 75) {
+                        barColor = "bg-emerald-500";
+                        badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Safe</span>`;
+                    } else if (pct >= 65) {
+                        barColor = "bg-amber-500";
+                        badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Warning</span>`;
+                    } else {
+                        barColor = "bg-rose-500";
+                        badgeHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Low</span>`;
+                    }
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex flex-col justify-between space-y-3">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-extrabold text-sm text-slate-900">${subj.code}</span>
+                                        <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${subj.type}</span>
+                                    </div>
+                                    <h3 class="text-xs font-semibold text-slate-700 mt-0.5">${subj.name}</h3>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">${subj.faculty}</p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <div class="text-lg font-extrabold text-slate-900">${pctStr}</div>
+                                    ${badgeHtml}
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <div class="relative h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${Math.min(100, pct)}%"></div>
+                                    <div class="absolute top-0 bottom-0 left-[75%] w-0.5 bg-slate-800/40"></div>
+                                </div>
+                                <div class="flex justify-between text-[11px] font-medium text-slate-500 mt-1.5">
+                                    <span>Attended: <strong class="text-slate-800">${subj.attended}</strong> / ${subj.conducted} periods</span>
+                                    ${subj.cancelled > 0 ? `<span>No Class: ${subj.cancelled}</span>` : ""}
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="text-[11px] text-slate-600 bg-slate-50 rounded-xl px-2.5 py-2 border border-slate-100">
+                            ${advice.text}
+                        </p>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        // Render History Log
+        function renderHistoryView() {
+            const list = document.getElementById("history-list");
+            const badge = document.getElementById("history-count-badge");
+
+            const dates = Object.keys(attendanceRecords).sort((a, b) => b.localeCompare(a));
+            badge.textContent = `${dates.length} Day${dates.length === 1 ? "" : "s"} Logged`;
+
+            if (dates.length === 0) {
+                list.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-2">
+                        <p class="text-sm font-bold text-slate-700">No attendance history recorded yet.</p>
+                        <p class="text-xs text-slate-500">Mark your 7 periods on the Daily tab to build your history log.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = dates.map(dateStr => {
+                const d = parseLocalDate(dateStr);
+                const dayName = DAY_NAMES[d.getDay()];
+                const statuses = attendanceRecords[dateStr];
+                const present = statuses.filter(s => s === "present").length;
+                const absent = statuses.filter(s => s === "absent").length;
+                const cancelled = statuses.filter(s => s === "cancelled").length;
+
+                const dotsHtml = statuses.map((st, idx) => {
+                    let dotColor = "bg-slate-200 text-slate-500";
+                    if (st === "present") dotColor = "bg-emerald-500 text-white";
+                    else if (st === "absent") dotColor = "bg-rose-500 text-white";
+                    else if (st === "cancelled") dotColor = "bg-amber-400 text-white";
+                    return `<span class="w-6 h-6 rounded-lg text-[10px] font-bold flex items-center justify-center ${dotColor}" title="Period ${idx + 1}: ${st || 'Unmarked'}">P${idx + 1}</span>`;
+                }).join("");
+
+                return `
+                    <div onclick="jumpToDate('${dateStr}')" class="bg-white hover:border-indigo-300 cursor-pointer rounded-2xl border border-slate-200/80 p-3.5 shadow-xs transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-extrabold text-slate-900">${formatDisplayDate(dateStr)}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">${dayName}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                <span class="text-emerald-600 font-semibold">${present} Present</span> • 
+                                <span class="text-rose-600 font-semibold">${absent} Absent</span>
+                                ${cancelled > 0 ? ` • <span class="text-amber-600 font-semibold">${cancelled} No Class</span>` : ""}
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-1">
+                            ${dotsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function jumpToDate(dateStr) {
+            if (!isValidDateKey(dateStr) || !confirmLeaveWithUnsavedChanges()) return;
+            selectedDateStr = dateStr;
+            savedDaySnapshot = getSelectedDaySnapshot();
+            document.getElementById("attendance-date").value = selectedDateStr;
+            switchTab("daily");
+        }
+
+        // Tabs & Filters
+        function switchTab(tab) {
+            if (!["daily", "subjects", "history"].includes(tab)) return;
+            if (tab !== currentTab && !confirmLeaveWithUnsavedChanges()) return;
+            currentTab = tab;
+            ["daily", "subjects", "history"].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    view.classList.remove("hidden");
+                    btn.className = "tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-indigo-700 shadow-sm";
+                } else {
+                    view.classList.add("hidden");
+                    btn.className = "tab-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900";
+                }
+            });
+            renderAll();
+        }
+
+        function setSubjectFilter(mode) {
+            subjectFilter = mode;
+            const allBtn = document.getElementById("filter-all-btn");
+            const coreBtn = document.getElementById("filter-core-btn");
+
+            if (mode === "all") {
+                allBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-indigo-700 shadow-sm";
+                coreBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900";
+            } else {
+                coreBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-indigo-700 shadow-sm";
+                allBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900";
+            }
+            renderAll();
+        }
+
+        // Modal & Data Utilities
+        function openSettingsModal() {
+            cancelReset();
+            const modal = document.getElementById("settings-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById("settings-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function promptResetAll() {
+            document.getElementById("reset-trigger-btn").classList.add("hidden");
+            document.getElementById("reset-confirm-box").classList.remove("hidden");
+        }
+
+        function cancelReset() {
+            document.getElementById("reset-trigger-btn").classList.remove("hidden");
+            document.getElementById("reset-confirm-box").classList.add("hidden");
+        }
+
+        function confirmResetAll() {
+            if (hasUnsavedChanges() && !confirm("This reset will also discard your unsaved changes. Continue?")) return;
+            const previous = attendanceRecords;
+            attendanceRecords = {};
+            if (!saveState()) {
+                attendanceRecords = previous;
+                return;
+            }
+            savedDaySnapshot = getSelectedDaySnapshot();
+            closeSettingsModal();
+            renderAll();
+            showToast("All attendance data cleared");
+        }
+
+        function loadSampleWeek() {
+            if (hasUnsavedChanges() && !confirm("Load demo data and discard the unsaved changes for the selected date?")) return;
+            if (!confirm("Demo data replaces attendance records for the current Monday–Saturday. Continue?")) return;
+            const previous = JSON.parse(JSON.stringify(attendanceRecords));
+            // Populate last 6 working days (Mon–Sat) with realistic sample attendance
+            const base = parseLocalDate(selectedDateStr);
+            // Find Monday of current week
+            const day = base.getDay();
+            const diffToMon = (day === 0 ? -6 : 1 - day);
+            const monday = new Date(base);
+            monday.setDate(base.getDate() + diffToMon);
+
+            const samplePatterns = [
+                ["present", "present", "present", "present", "present", "present", "present"], // Mon (7/7)
+                ["present", "present", "absent",  "present", "present", "present", "present"], // Tue (6/7)
+                ["present", "present", "present", "present", "present", "absent",  "absent"],  // Wed (5/7)
+                ["present", "present", "present", "present", "present", "present", "present"], // Thu (7/7)
+                ["absent",  "present", "present", "present", "present", "present", "present"], // Fri (6/7)
+                ["present", "present", "present", "cancelled","cancelled","cancelled","cancelled"] // Sat (3/3 conducted)
+            ];
+
+            for (let i = 0; i < 6; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                attendanceRecords[iso] = [...samplePatterns[i]];
+            }
+
+            if (!saveState()) {
+                attendanceRecords = previous;
+                return;
+            }
+            savedDaySnapshot = getSelectedDaySnapshot();
+            closeSettingsModal();
+            renderAll();
+            showToast("Loaded sample Mon–Sat week!");
+        }
+
+        function exportCSV() {
+            if (hasUnsavedChanges()) {
+                if (!confirm("You have unsaved attendance. Save it before exporting?")) return;
+                if (!saveState()) return;
+                savedDaySnapshot = getSelectedDaySnapshot();
+                updateAttendanceSaveUI();
+            }
+            const dates = Object.keys(attendanceRecords).sort();
+            if (dates.length === 0) {
+                showToast("No records to export yet");
+                return;
+            }
+
+            let csv = "Date,Day,P1,P2,P3,P4,P5,P6,P7\n";
+            dates.forEach(dateStr => {
+                const d = parseLocalDate(dateStr);
+                const dayName = DAY_NAMES[d.getDay()];
+                const schedule = TIMETABLE[d.getDay()] || [];
+                const statuses = attendanceRecords[dateStr];
+                const rowCells = statuses.map((st, idx) => {
+                    const code = schedule[idx] ? SUBJECTS[schedule[idx]].code : "";
+                    return `"${code}: ${st || 'Unmarked'}"`;
+                });
+                csv += `${dateStr},${dayName},${rowCells.join(",")}\n`;
+            });
+
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `CSE_AIML_Attendance_${selectedDateStr}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            closeSettingsModal();
+            showToast("CSV exported!");
+        }
+
+        // Master Render
+        function renderAll() {
+            const stats = computeStats();
+            renderSummary(stats);
+            renderAttendanceImpact(stats);
+            renderDailyView();
+            renderSubjectsView(stats);
+            renderHistoryView();
+            lucide.createIcons();
+        }
+
+        // Initialize App
+        window.addEventListener("beforeunload", (event) => {
+            if (hasUnsavedChanges()) {
+                event.preventDefault();
+                event.returnValue = "";
+            }
+        });
+
+        window.addEventListener("DOMContentLoaded", () => {
+            loadState();
+            document.getElementById("attendance-date").value = selectedDateStr;
+            renderAll();
+            if (storageLoadWarning) showToast(storageLoadWarning);
+        });
+    </script>
+    <script>
+        // Register the service worker so the app can be installed and its shell cached.
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+                    console.error("Service worker registration failed:", error);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
